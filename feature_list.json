@@ -67,7 +67,7 @@
       "Edge Case Tests (4): query limit 1000 rows (insert 1001+), WAL mode enabled, empty table returns empty list, insert with missing required column raises ToolError",
       "Run: `uv run pytest test_server.py -v` — all 22 tests must pass"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": 5,
