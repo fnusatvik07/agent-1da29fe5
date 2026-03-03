@@ -50,7 +50,7 @@
       "All resources must return str (use json.dumps for dicts/lists)",
       "Test: start server, verify resources are listed and return correct data"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": 4,

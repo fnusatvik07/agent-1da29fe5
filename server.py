@@ -304,6 +304,83 @@ def delete_rows(
         conn.close()
 
 
+# ── Resources ──
+
+
+@mcp.resource("db://tables")
+def resource_list_tables() -> str:
+    """List all tables in the database as a JSON array."""
+    conn = get_connection()
+    try:
+        rows = conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"
+        ).fetchall()
+        return json.dumps([row["name"] for row in rows])
+    finally:
+        conn.close()
+
+
+@mcp.resource("db://tables/{table_name}/schema")
+def resource_table_schema(table_name: str) -> str:
+    """Return the schema for a specific table as JSON."""
+    conn = get_connection()
+    try:
+        rows = conn.execute(f"PRAGMA table_info([{table_name}])").fetchall()
+        schema = [
+            {
+                "name": row["name"],
+                "type": row["type"],
+                "notnull": bool(row["notnull"]),
+                "default_value": row["dflt_value"],
+                "primary_key": bool(row["pk"]),
+            }
+            for row in rows
+        ]
+        return json.dumps(schema)
+    finally:
+        conn.close()
+
+
+@mcp.resource("db://tables/{table_name}/count")
+def resource_table_count(table_name: str) -> str:
+    """Return the row count for a specific table."""
+    conn = get_connection()
+    try:
+        result = conn.execute(f"SELECT COUNT(*) as cnt FROM [{table_name}]").fetchone()
+        return json.dumps({"table": table_name, "count": result["cnt"]})
+    finally:
+        conn.close()
+
+
+@mcp.resource("db://stats")
+def resource_db_stats() -> str:
+    """Return database statistics: file size, table count, total rows across all tables."""
+    conn = get_connection()
+    try:
+        db_path = get_db_path()
+        file_size = os.path.getsize(db_path) if os.path.exists(db_path) else 0
+
+        tables = conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"
+        ).fetchall()
+        table_count = len(tables)
+
+        total_rows = 0
+        for table in tables:
+            count = conn.execute(
+                f"SELECT COUNT(*) as cnt FROM [{table['name']}]"
+            ).fetchone()
+            total_rows += count["cnt"]
+
+        return json.dumps({
+            "file_size_bytes": file_size,
+            "table_count": table_count,
+            "total_rows": total_rows,
+        })
+    finally:
+        conn.close()
+
+
 # ── Main ──
 
 if __name__ == "__main__":
