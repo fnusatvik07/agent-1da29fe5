@@ -1,0 +1,110 @@
+[
+  {
+    "id": 1,
+    "category": "backend",
+    "description": "Server setup + Table Management Tools (create_table, list_tables, describe_table, drop_table)",
+    "steps": [
+      "Load the `fastmcp` and `uv` skills for implementation patterns",
+      "Run `uv init` to create pyproject.toml in project root",
+      "Run `uv add fastmcp pytest pytest-asyncio` to install dependencies",
+      "Create server.py with FastMCP instance named 'SQLite MCP Server' with instructions string",
+      "Add helper to get DB path from SQLITE_DB_PATH env var (default: data/database.db), auto-create data/ dir",
+      "Add helper to get SQLite connection with WAL mode enabled and row_factory for dict results",
+      "Implement create_table tool: params table_name + columns list[dict], build CREATE TABLE SQL with support for TEXT/INTEGER/REAL/BLOB/BOOLEAN/DATETIME types, primary_key/not_null/default options, raise ToolError if table exists",
+      "Implement list_tables tool: query sqlite_master, return list of table names",
+      "Implement describe_table tool: use PRAGMA table_info, return column details, raise ToolError if table missing",
+      "Implement drop_table tool: DROP TABLE, raise ToolError if table missing",
+      "Add transport selection: check MCP_TRANSPORT env var, default to HTTP on port 8000, support stdio",
+      "Add if __name__ == '__main__': mcp.run() guard with transport logic",
+      "All SQL must use parameterized queries — no string interpolation",
+      "Test: run `uv run python server.py &`, curl http://localhost:8000 to verify server starts, then kill"
+    ],
+    "passes": true
+  },
+  {
+    "id": 2,
+    "category": "backend",
+    "description": "CRUD Tools (insert_row, insert_rows, query, update_rows, delete_rows)",
+    "steps": [
+      "Load the `fastmcp` skill for tool patterns and error handling",
+      "Implement insert_row tool: params table_name + data dict, INSERT INTO with parameterized values, return inserted row ID",
+      "Implement insert_rows tool: params table_name + rows list[dict], use executemany for batch insert, return count",
+      "Implement query tool: params sql + optional params list, validate SELECT-only (reject INSERT/UPDATE/DELETE/DROP), limit to 1000 rows, return list of dicts",
+      "Implement update_rows tool: params table_name + data dict + where str + params list, raise ToolError if no WHERE clause",
+      "Implement delete_rows tool: params table_name + where str + params list, raise ToolError if no WHERE clause",
+      "All tools must use parameterized queries — no string interpolation for user data",
+      "Test: start server, use FastMCP Client or curl to verify insert and query work, then kill server"
+    ],
+    "passes": false
+  },
+  {
+    "id": 3,
+    "category": "backend",
+    "description": "Resources (db://tables, db://tables/{name}/schema, db://tables/{name}/count, db://stats)",
+    "steps": [
+      "Load the `fastmcp` skill for resource patterns (especially @mcp.resource with URI templates)",
+      "Implement db://tables resource: return JSON array of all table names",
+      "Implement db://tables/{table_name}/schema resource: return JSON schema for specified table using PRAGMA table_info",
+      "Implement db://tables/{table_name}/count resource: return row count for specified table",
+      "Implement db://stats resource: return JSON with database file size, table count, total rows across all tables",
+      "All resources must return str (use json.dumps for dicts/lists)",
+      "Test: start server, verify resources are listed and return correct data"
+    ],
+    "passes": false
+  },
+  {
+    "id": 4,
+    "category": "testing",
+    "description": "Functional tests with pytest + FastMCP in-memory Client (22 tests)",
+    "steps": [
+      "Load the `fastmcp` and `testing` skills for test patterns",
+      "Create test_server.py with pytest + pytest-asyncio setup",
+      "Import mcp from server.py, import Client from fastmcp",
+      "Create fixture that provides a fresh DB path (use tmp_path) and patches SQLITE_DB_PATH env var",
+      "Table Management Tests (6): create_table + verify via list_tables, create with all column options, ToolError on duplicate, describe_table returns correct schema, drop_table removes table, ToolError on describe/drop non-existent",
+      "CRUD Tests (8): insert_row + verify via query, insert_rows batch + verify count, query with WHERE + bind params, query rejects non-SELECT (INSERT/UPDATE/DELETE/DROP), update_rows + verify, update_rows ToolError no WHERE, delete_rows + verify, delete_rows ToolError no WHERE",
+      "Resource Tests (4): db://tables returns list, db://tables/{name}/schema returns correct JSON, db://tables/{name}/count returns correct count, db://stats returns file size + table count + total rows",
+      "Edge Case Tests (4): query limit 1000 rows (insert 1001+), WAL mode enabled, empty table returns empty list, insert with missing required column raises ToolError",
+      "Run: `uv run pytest test_server.py -v` — all 22 tests must pass"
+    ],
+    "passes": false
+  },
+  {
+    "id": 5,
+    "category": "testing",
+    "description": "MCP Inspector browser E2E testing + screenshots (4 screenshots)",
+    "steps": [
+      "Load the `playwright` and `testing` skills for E2E patterns and screenshot guidance",
+      "Start server in HTTP mode: `uv run python server.py &` (port 8000)",
+      "Start MCP Inspector: `npx @modelcontextprotocol/inspector &` (port 6274)",
+      "Use Playwright MCP tools to navigate to Inspector UI at http://localhost:6274",
+      "Connect to server: select Streamable HTTP transport, enter URL http://localhost:8000/mcp, click Connect",
+      "Screenshot 1 (screenshots/inspector-tool-list.png): Navigate to Tools tab, capture tool list",
+      "Screenshot 2 (screenshots/inspector-create-table.png): Execute create_table with sample params, capture success response",
+      "Screenshot 3 (screenshots/inspector-query-results.png): Insert rows then run SELECT query, capture results",
+      "Screenshot 4 (screenshots/inspector-resources.png): Navigate to Resources tab, show db://tables and db://stats",
+      "CRITICAL: Use viewport-only screenshots (1280x720), never full-page — Playwright MCP has ~1MB buffer limit",
+      "Verify each screenshot is >10KB",
+      "Clean up: kill Inspector and server background processes"
+    ],
+    "passes": false
+  },
+  {
+    "id": 6,
+    "category": "testing",
+    "description": "README.md with setup instructions, tool/resource reference, and screenshots",
+    "steps": [
+      "Load the `testing` skill for README patterns",
+      "Create README.md with title 'SQLite MCP Server' and description",
+      "Add screenshot preview from MCP Inspector (embed inspector-tool-list.png or similar)",
+      "Add Installation section: `uv add fastmcp`",
+      "Add Running section: HTTP default (`uv run python server.py`), STDIO for Claude (`MCP_TRANSPORT=stdio uv run python server.py`), Inspector instructions",
+      "Add Claude Code setup section: `.mcp.json` config example",
+      "Add Tool reference table: all 9 tools with params and descriptions",
+      "Add Resource reference table: all 4 resources with URIs and descriptions",
+      "Add Screenshots section: embed all 4 inspector screenshots",
+      "Add Testing section: `uv run pytest test_server.py -v`"
+    ],
+    "passes": false
+  }
+]
