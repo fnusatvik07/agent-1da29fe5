@@ -56,3 +56,19 @@
 - Testing: used FastMCP in-memory Client. All assertions passed: empty db returns [], tables listed after create, schema matches column defs, count=3 after inserting 3 rows, stats shows correct file_size/table_count/total_rows
 - KEY LEARNING: FastMCP Client read_resource returns list — access result[0].text for the string content. URI templates like db://tables/{table_name}/schema work with @mcp.resource decorator — FastMCP only registers 2 static resources (db://tables, db://stats) in list_resources; template resources resolve dynamically
 - Next: Feature 4 (Functional tests — 22 pytest tests with FastMCP in-memory Client)
+
+=== Session 5 (Feature 4: Functional tests — 22 pytest tests) — PASSED ===
+- Created test_server.py with 22 async tests using FastMCP in-memory Client
+- Files created: test_server.py
+- Skills loaded: fastmcp, testing
+- What was built:
+  - autouse fixture: fresh_db using tmp_path + monkeypatch to set SQLITE_DB_PATH per test
+  - call() helper: extracts result.content[0].text, returns "[]" for empty content
+  - Table Management Tests (6): create+list, all column options, duplicate error, describe, drop, nonexistent error
+  - CRUD Tests (8): insert_row+query, insert_rows batch, WHERE with params, reject non-SELECT, update+verify, update no WHERE, delete+verify, delete no WHERE
+  - Resource Tests (4): db://tables, schema, count, stats
+  - Edge Case Tests (4): 1000 row limit, WAL mode, empty table, missing NOT NULL column
+- KEY LEARNING: When FastMCP tools return empty list (list_tables on empty DB, query on empty table), result.content is empty list []. The call() helper must handle this — return "[]" when content is empty.
+- KEY LEARNING: To test WAL mode, must first create a table (not just list_tables) to force DB file creation, then open direct sqlite3 connection to check PRAGMA journal_mode.
+- All 22 tests pass in 0.51s
+- Next: Feature 5 (MCP Inspector browser E2E testing + screenshots)
