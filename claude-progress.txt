@@ -42,3 +42,17 @@
   - CRUD operations, error cases (nonexistent table, empty WHERE, non-SELECT query), 1000 row limit
 - KEY LEARNING: FastMCP Client call_tool returns CallToolResult — use `r.content[0].text` for text, `r.data` for structured. For list[dict] returns, `.data` returns Pydantic Root objects (not dicts); parse text with `json.loads(r.content[0].text)` instead. ToolError raises as Python exception in client — use try/except, not is_error check.
 - Next: Feature 3 (Resources — db://tables, schema, count, stats)
+
+=== Session 4 (Feature 3: Resources) — PASSED ===
+- Added 4 resources to server.py between CRUD tools and Main block
+- Files modified: server.py (+70 lines)
+- Skills loaded: fastmcp
+- What was built:
+  - db://tables resource: returns JSON array of table names via sqlite_master query
+  - db://tables/{table_name}/schema resource: URI template, PRAGMA table_info, returns JSON with name/type/notnull/default_value/primary_key
+  - db://tables/{table_name}/count resource: URI template, SELECT COUNT(*), returns JSON {table, count}
+  - db://stats resource: returns JSON {file_size_bytes, table_count, total_rows} — uses os.path.getsize + iterates all tables for row counts
+- All resources return str via json.dumps() as required by FastMCP
+- Testing: used FastMCP in-memory Client. All assertions passed: empty db returns [], tables listed after create, schema matches column defs, count=3 after inserting 3 rows, stats shows correct file_size/table_count/total_rows
+- KEY LEARNING: FastMCP Client read_resource returns list — access result[0].text for the string content. URI templates like db://tables/{table_name}/schema work with @mcp.resource decorator — FastMCP only registers 2 static resources (db://tables, db://stats) in list_resources; template resources resolve dynamically
+- Next: Feature 4 (Functional tests — 22 pytest tests with FastMCP in-memory Client)
