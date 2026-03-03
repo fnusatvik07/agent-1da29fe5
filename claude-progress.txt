@@ -11,3 +11,34 @@
   - Key skills for this project: fastmcp (MCP server patterns), uv (package manager), testing (test patterns), playwright (E2E screenshots)
 - NO application code written
 - Next: Feature 1 (Server setup + Table Management Tools)
+
+=== Session 2 (Feature 1: Server setup + Table Management Tools) — PASSED ===
+- Created server.py with FastMCP instance and 4 tools
+- Files created: server.py, pyproject.toml (via uv init)
+- Skills loaded: fastmcp, uv
+- What was built:
+  - get_db_path() helper: reads SQLITE_DB_PATH env var, defaults to data/database.db, auto-creates parent dir
+  - get_connection() helper: sqlite3 connection with WAL mode + Row factory for dict results
+  - create_table tool: validates types (TEXT/INTEGER/REAL/BLOB/BOOLEAN/DATETIME), supports primary_key/not_null/default, ToolError on duplicate
+  - list_tables tool: queries sqlite_master for table names
+  - describe_table tool: uses PRAGMA table_info, returns column details, ToolError if missing
+  - drop_table tool: drops table, ToolError if missing
+  - Transport: defaults to HTTP port 8000, supports MCP_TRANSPORT=stdio
+- Testing: started server with uv run python server.py, verified via curl to /mcp endpoint, tools listed correctly
+- Key patterns: using `conn.row_factory = sqlite3.Row` for dict-like access, bracket-escaping table names in SQL `[{table_name}]`, parameterized queries for table existence checks
+- Next: Feature 2 (CRUD Tools — insert_row, insert_rows, query, update_rows, delete_rows)
+
+=== Session 3 (Feature 2: CRUD Tools) — PASSED ===
+- Added 5 tools to server.py: insert_row, insert_rows, query, update_rows, delete_rows
+- Files modified: server.py (added ~150 lines between table management tools and main block)
+- Skills loaded: fastmcp
+- What was built:
+  - insert_row: validates table exists, parameterized INSERT, returns lastrowid, catches IntegrityError → ToolError
+  - insert_rows: validates table exists, executemany for batch INSERT, returns count
+  - query: validates starts with SELECT, rejects INSERT/UPDATE/DELETE/DROP keywords, fetchmany(1000) for limit, returns list[dict]
+  - update_rows: requires non-empty WHERE clause, parameterized SET + WHERE, returns rowcount
+  - delete_rows: requires non-empty WHERE clause, parameterized DELETE WHERE, returns rowcount
+- Testing: used FastMCP in-memory Client (no HTTP needed). All 16 assertions passed including:
+  - CRUD operations, error cases (nonexistent table, empty WHERE, non-SELECT query), 1000 row limit
+- KEY LEARNING: FastMCP Client call_tool returns CallToolResult — use `r.content[0].text` for text, `r.data` for structured. For list[dict] returns, `.data` returns Pydantic Root objects (not dicts); parse text with `json.loads(r.content[0].text)` instead. ToolError raises as Python exception in client — use try/except, not is_error check.
+- Next: Feature 3 (Resources — db://tables, schema, count, stats)
