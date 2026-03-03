@@ -143,6 +143,167 @@ def drop_table(table_name: str) -> str:
         conn.close()
 
 
+# ── CRUD Tools ──
+
+
+@mcp.tool
+def insert_row(table_name: str, data: dict) -> str:
+    """Insert a single row into a table.
+
+    Params: table_name — target table, data — dict mapping column names to values.
+    Returns the inserted row ID.
+    """
+    conn = get_connection()
+    try:
+        existing = conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name=?",
+            (table_name,),
+        ).fetchone()
+        if not existing:
+            raise ToolError(f"Table '{table_name}' does not exist")
+
+        columns = list(data.keys())
+        placeholders = ", ".join(["?"] * len(columns))
+        col_names = ", ".join(columns)
+        values = [data[c] for c in columns]
+
+        cursor = conn.execute(
+            f"INSERT INTO [{table_name}] ({col_names}) VALUES ({placeholders})",
+            values,
+        )
+        conn.commit()
+        return f"Inserted row with ID {cursor.lastrowid} into '{table_name}'"
+    except sqlite3.IntegrityError as e:
+        raise ToolError(f"Integrity error: {e}")
+    finally:
+        conn.close()
+
+
+@mcp.tool
+def insert_rows(table_name: str, rows: list[dict]) -> str:
+    """Insert multiple rows into a table using batch insert.
+
+    Params: table_name — target table, rows — list of dicts mapping column names to values.
+    Returns count of inserted rows.
+    """
+    conn = get_connection()
+    try:
+        existing = conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name=?",
+            (table_name,),
+        ).fetchone()
+        if not existing:
+            raise ToolError(f"Table '{table_name}' does not exist")
+
+        if not rows:
+            return "Inserted 0 rows"
+
+        columns = list(rows[0].keys())
+        placeholders = ", ".join(["?"] * len(columns))
+        col_names = ", ".join(columns)
+        values_list = [[row[c] for c in columns] for row in rows]
+
+        conn.executemany(
+            f"INSERT INTO [{table_name}] ({col_names}) VALUES ({placeholders})",
+            values_list,
+        )
+        conn.commit()
+        return f"Inserted {len(rows)} rows into '{table_name}'"
+    except sqlite3.IntegrityError as e:
+        raise ToolError(f"Integrity error: {e}")
+    finally:
+        conn.close()
+
+
+@mcp.tool
+def query(sql: str, params: list | None = None) -> list[dict]:
+    """Execute a SELECT query and return results as a list of dicts.
+
+    Only SELECT statements are allowed. Results are limited to 1000 rows.
+    Use optional params list for bind parameters in WHERE clauses.
+    """
+    stripped = sql.strip().upper()
+    if not stripped.startswith("SELECT"):
+        raise ToolError(
+            "Only SELECT queries are allowed. Use insert_row, update_rows, or delete_rows for modifications."
+        )
+    # Reject dangerous statements embedded after SELECT
+    for keyword in ("INSERT", "UPDATE", "DELETE", "DROP"):
+        if keyword in stripped.split("SELECT", 1)[0]:
+            raise ToolError(f"Query contains disallowed keyword: {keyword}")
+
+    conn = get_connection()
+    try:
+        bind_params = params or []
+        rows = conn.execute(sql, bind_params).fetchmany(1000)
+        return [dict(row) for row in rows]
+    except sqlite3.OperationalError as e:
+        raise ToolError(f"Query error: {e}")
+    finally:
+        conn.close()
+
+
+@mcp.tool
+def update_rows(
+    table_name: str, data: dict, where: str, params: list | None = None
+) -> str:
+    """Update rows in a table matching the WHERE clause.
+
+    Params: table_name — target table, data — dict of columns to update,
+    where — WHERE clause (required for safety), params — bind params for WHERE.
+    """
+    if not where or not where.strip():
+        raise ToolError(
+            "WHERE clause is required for safety. To update all rows, use 'WHERE 1=1'."
+        )
+
+    conn = get_connection()
+    try:
+        set_clause = ", ".join([f"{col} = ?" for col in data.keys()])
+        set_values = list(data.values())
+        bind_params = set_values + (params or [])
+
+        cursor = conn.execute(
+            f"UPDATE [{table_name}] SET {set_clause} WHERE {where}",
+            bind_params,
+        )
+        conn.commit()
+        return f"Updated {cursor.rowcount} rows in '{table_name}'"
+    except sqlite3.OperationalError as e:
+        raise ToolError(f"Update error: {e}")
+    finally:
+        conn.close()
+
+
+@mcp.tool
+def delete_rows(
+    table_name: str, where: str, params: list | None = None
+) -> str:
+    """Delete rows from a table matching the WHERE clause.
+
+    Params: table_name — target table, where — WHERE clause (required for safety),
+    params — bind params for WHERE.
+    """
+    if not where or not where.strip():
+        raise ToolError(
+            "WHERE clause is required for safety. To delete all rows, use 'WHERE 1=1'."
+        )
+
+    conn = get_connection()
+    try:
+        bind_params = params or []
+        cursor = conn.execute(
+            f"DELETE FROM [{table_name}] WHERE {where}",
+            bind_params,
+        )
+        conn.commit()
+        return f"Deleted {cursor.rowcount} rows from '{table_name}'"
+    except sqlite3.OperationalError as e:
+        raise ToolError(f"Delete error: {e}")
+    finally:
+        conn.close()
+
+
 # ── Main ──
 
 if __name__ == "__main__":

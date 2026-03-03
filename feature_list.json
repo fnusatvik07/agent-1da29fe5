@@ -35,7 +35,7 @@
       "All tools must use parameterized queries — no string interpolation for user data",
       "Test: start server, use FastMCP Client or curl to verify insert and query work, then kill server"
     ],
-    "passes": false
+    "passes": true
   },
   {
     "id": 3,
